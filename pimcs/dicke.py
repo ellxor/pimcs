@@ -43,19 +43,26 @@ class Dicke:
 
 
 # state is defined as tensor_prod_j exp(-i sigma_x * angle / 2) |up_j>
+# or can be set to optional |J = N/2, M> eigenstate
+
 class DickeState:
-    def __init__(self, angle):
-        self.angle = float(angle)
+    def __init__(self, angle = None, M = None):
+        self.angle = angle
+        self.M = M
+
+def dicke(M: float) -> DickeState:
+    return DickeState(M = float(M))
 
 def ground() -> DickeState:
-    return DickeState(np.pi)
+    return dicke(angle = np.pi)
 
 def excited() -> DickeState:
-    return DickeState(0)
+    return DickeState(angle = 0)
 
 def rotated_qubits(angle: float) -> DickeState:
-    return DickeState(angle)
+    return DickeState(angle = float(angle))
 
 # maximally coherent spin state
 def coherent_state() -> DickeState:
-    return rotated_qubits(np.pi / 2)
+    return DickeState(angle = np.pi / 2)
+

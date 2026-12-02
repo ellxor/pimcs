@@ -1,4 +1,5 @@
 from __future__ import annotations
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
@@ -173,7 +174,6 @@ def parse_extra_arguments(config: Config, args: dict[str, Any]):
 
 def build_config(config: Config) -> list[str]:
 	options: dict[str,str] = {
-		"SB_ANGLE":                  config.initial_state.angle,
 		"JUMP_TOLERANCE":            config.jump_tolerance,
 		"HAMILTONIAN_TOLERANCE":     config.hamiltonian_tolerance,
 		"TRAJECTORY_COUNT":          config.number_of_trajectories,
@@ -199,6 +199,11 @@ def build_config(config: Config) -> list[str]:
 		"OUTPUT_COUNT":              config.output_count,
 		"OUTPUT_FILE":               f"\"{config.output_file.name}\"",
 	}
+
+	if config.initial_state.angle is not None:
+		options["SB_ANGLE"] = config.initial_state.angle
+	else:
+		options["M_STATE"] = config.initial_state.M
 
 	if config.displacement_optimisation:
 		options["DISPLACEMENT"] = ""
@@ -241,8 +246,14 @@ def mcsolve(
 
 	if not isinstance(initial_state, DickeState):
 		print("Error: argument initial_state is not a DickeState class.")
-		print(" > use ground(), excited(), coherent_state(), or rotated_qubits(angle) to create one")
+		print(" > use ground(), excited(), coherent_state(), rotated_qubits(angle), or dicke(M) to create one")
 		raise ValueError
+
+	if initial_state.angle is None:
+		if initial_state.M % 0.5 != system.number_of_emitters % 0.5 or abs(initial_state.M) > system.number_of_emitters/2:
+			print(f"Error: dicke(M = {initial_state.M!r}) is not a valid initial state, M must be between -N/2 and N/2 in integer steps.")
+			print(f"Info: N = {system.number_of_emitters!r}")
+			raise ValueError
 
 	if enable_displacement and (system.cavity_absorption_rate != 0 or system.cavity_emission_rate != 0):
 		print("Error: cavity jump operators cannot currently be used with displacement transform")
@@ -261,7 +272,7 @@ def mcsolve(
 		print(" > to request a change to this behaviour, open a GitHub issue")
 
 	config = Config(
-		system                    = system,
+		system                    = deepcopy(system),
 		initial_state             = initial_state,
 		expectation_operators     = list(expectation_operators),
 		number_of_trajectories    = int(number_of_trajectories),
@@ -274,9 +285,10 @@ def mcsolve(
 	a = destroy()
 	jz = jspin("z")
 	excitation_operator = a.dag() * a + jz
+	diagonal_state = config.initial_state.angle is None or config.initial_state.angle in (0, np.pi)
 
 	# first check if hamiltonian and initial state is diagonal in the computational basis
-	if commutator(system.hamiltonian, jz) == 0 and commutator(system.hamiltonian, a.dag()*a) == 0 and config.initial_state.angle in (0, np.pi):
+	if commutator(system.hamiltonian, jz) == 0 and commutator(system.hamiltonian, a.dag()*a) == 0 and diagonal_state:
 		if enable_displacement:
 			print("Warning: this system and initial state can make use of a diagonal Hamiltonian optimisation")
 			print(" > this is faster than using the displacement method")
@@ -297,7 +309,7 @@ def mcsolve(
 
 
 	# check if hamiltonian commutes with excitation operator, and that initial state is an eigenstate of it
-	elif commutator(system.hamiltonian, excitation_operator) == 0 and config.initial_state.angle in (0, np.pi):
+	elif commutator(system.hamiltonian, excitation_operator) == 0 and diagonal_state:
 		if enable_displacement:
 			print("Warning: this system and initial state can make use of a digonal state optimisation")
 			print(" > this is faster than using the displacement method")
@@ -334,15 +346,17 @@ def mcsolve(
 	c_flags = ["-O3", "-march=native", "-ffast-math", "-lm", "-g"] # @todo: allow the user to provide their own config
 	debug = ["-fsanitize=undefined", "-Wall", "-Wextra"]
 
+	source_file = "main_diagonal_heff.c" if config.diagonal_hamiltonian_optimisation else "main.c"
+	target = Path(__file__).resolve().parent/"backend"/source_file
+
 	if enable_debugging:
 		c_flags += debug
 		print("=== BUILD FLAGS ===\n")
 		for flag in build_flags:
 			print(flag)
 		print("===================\n")
+		print("Target:", target)
 
-	source_file = "main_diagonal_heff.c" if config.diagonal_hamiltonian_optimisation else "main.c"
-	target = Path(__file__).resolve().parent/"backend"/source_file
 
 	with tmp.NamedTemporaryFile() as executable: # @hack: create a temporary file just to get an available file name,
 		executable.close()                       #        then immediately delete it to then use that name

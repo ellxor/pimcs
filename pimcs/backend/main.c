@@ -342,11 +342,18 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 	struct WaveVector *wave = &_wave;
 
 	wave->two_j_sector = N;
-	wave->excitations = SB_ANGLE == 0 ? N : 0;
 	wave->time_slice = 0;
 	wave->alpha = 0;
 
+#ifdef SB_ANGLE
+	wave->excitations = SB_ANGLE == 0 ? N : 0;
 	coherent_state(wave, SB_ANGLE);
+#else
+  wave->excitations = (2*M_STATE + N)/2;
+
+  memset(wave->coeffs, 0, sizeof wave->coeffs);
+  wave->coeffs[begin(wave) + SPIN_SHIFT * wave->excitations] = 1.0;
+#endif
 
 	double J = wave->two_j_sector / 2.0;
 	double  same_spin_factor = compute_same_spin_factor(J);

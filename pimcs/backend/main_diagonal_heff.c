@@ -37,8 +37,6 @@
 
 struct WaveVector {
 	int64 two_j_sector;
-	int64 excitations; // parameter used if using diagonal state optimisation (only single a per spin-m value)
-
   int64 n, a; // state is reduced to pair of numbers!
 };
 
@@ -86,14 +84,18 @@ uint64_t seed_salt = 0;
 void run_simulation(size_t simulation_index, size_t thread_index) {
 	init_random_state(simulation_index ^ seed_salt);
 
-	static thread_local struct WaveVector _wave;
-	struct WaveVector *wave = &_wave;
+	struct WaveVector wave = {
+    .two_j_sector = N,
+    .a = 0,
+	};
 
-	wave->two_j_sector = N;
-	wave->n = (SB_ANGLE == 0) ? N : 0;
-	wave->a = 0;
+#ifdef SB_ANGLE
+  wave.n = (SB_ANGLE == 0) ? N : 0;
+#else
+  wave.n = (2*M_STATE + N)/2;
+#endif
 
-	double J = wave->two_j_sector / 2.0;
+	double J = wave.two_j_sector / 2.0;
 	double  same_spin_factor = compute_same_spin_factor(J);
 	double lower_spin_factor = compute_lower_spin_factor(J);
 	double upper_spin_factor = compute_upper_spin_factor(J);
@@ -105,12 +107,12 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 	while (write_index < OUTPUT_COUNT) {
 		double jump_table[JUMP_COUNT] = {0};
 
-    int64 two_m = 2*wave->n - N;
-    int64 a = wave->a;
+    int64 two_m = 2*wave.n - N;
+    int64 a = wave.a;
     
 		double m = two_m / 2.0;
-		int64 jpm = (wave->two_j_sector + two_m) / 2;
-		int64 jmm = (wave->two_j_sector - two_m) / 2;
+		int64 jpm = (wave.two_j_sector + two_m) / 2;
+		int64 jmm = (wave.two_j_sector - two_m) / 2;
 
 		jump_table[JUMP_PHOTON_ANNIHILATION]  = a;
 		jump_table[JUMP_DEPHASING_SAME_SPIN]  = m * m;
@@ -153,25 +155,24 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 		for (int i = 0; i < JUMP_COUNT; i += 1) jump_table_weight += jump_table[i];
 
     double r = random_uniform();
-    double dt = -log(r) / jump_table_weight;
+    double dt;
+
+    if (jump_table_weight == 0) dt = 2*SIMULATION_TIME;
+    else                        dt = -log(r) / jump_table_weight;
+    
     time += dt;
 
 		// Output expectation values
-		if (time >= next_write) {
+		while (time >= next_write) {
 			OBSERVABLES_CODE;
-      size_t write_index_copy = write_index;
       
-      while (next_write <= time) {
-        for (int ob = 0; ob < OBSERVABLES_COUNT; ob += 1) {
-          expectation[thread_index][write_index][ob] = expectation[thread_index][write_index_copy][ob];
-        }
+      write_index += 1;
+      next_write = SIMULATION_TIME * ((double)write_index / (OUTPUT_COUNT - 1));
 
-			  write_index += 1;
-			  next_write = SIMULATION_TIME * ((double)write_index / (OUTPUT_COUNT - 1));
-			  
-			  if (write_index >= OUTPUT_COUNT) goto trajectory_end;
-      }
+      if (write_index >= OUTPUT_COUNT) break;
 		}
+
+    if (time >= SIMULATION_TIME) break;
 
 		double total_probability = 0;
 		size_t choice = 0;
@@ -188,29 +189,34 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 		}
 
     // if paired with photon operator, apply and map back to spin operator
-    if (JUMP_CAVITY_EMISSION_SAME_SPIN <= choice && choice <= JUMP_CAVITY_EMISSION_UPPER_SPIN) { wave->a += 1; choice -= 6; }
-    if (JUMP_CAVITY_ABSORPTION_SAME_SPIN <= choice && choice <= JUMP_CAVITY_ABSORPTION_UPPER_SPIN) { wave->a -= 1; choice -= 6; }
+    if (JUMP_CAVITY_EMISSION_SAME_SPIN <= choice && choice <= JUMP_CAVITY_EMISSION_UPPER_SPIN) { wave.a += 1; choice -= 6; }
+    if (JUMP_CAVITY_ABSORPTION_SAME_SPIN <= choice && choice <= JUMP_CAVITY_ABSORPTION_UPPER_SPIN) { wave.a -= 1; choice -= 6; }
 
 		switch (choice) {
-			case JUMP_PHOTON_ANNIHILATION: wave->a -= 1; break;
+			case JUMP_PHOTON_ANNIHILATION: wave.a -= 1; break;
 	
 			case JUMP_DEPHASING_SAME_SPIN:  break;
-			case JUMP_DEPHASING_LOWER_SPIN: wave->two_j_sector -= 1; break;
-			case JUMP_DEPHASING_UPPER_SPIN: wave->two_j_sector += 1; break;
+			case JUMP_DEPHASING_LOWER_SPIN: wave.two_j_sector -= 2; break;
+			case JUMP_DEPHASING_UPPER_SPIN: wave.two_j_sector += 2; break;
 
-			case JUMP_EMISSION_SAME_SPIN:  wave->n -= 1; break;
-			case JUMP_EMISSION_LOWER_SPIN: wave->n -= 1; wave->two_j_sector -= 1; break;
-			case JUMP_EMISSION_UPPER_SPIN: wave->n -= 1; wave->two_j_sector += 1; break;
+			case JUMP_EMISSION_SAME_SPIN:  wave.n -= 1; break;
+			case JUMP_EMISSION_LOWER_SPIN: wave.n -= 1; wave.two_j_sector -= 2; break;
+			case JUMP_EMISSION_UPPER_SPIN: wave.n -= 1; wave.two_j_sector += 2; break;
 
-			case JUMP_PUMPING_SAME_SPIN:  wave->n += 1; break;
-			case JUMP_PUMPING_LOWER_SPIN: wave->n += 1; wave->two_j_sector -= 1; break;
-			case JUMP_PUMPING_UPPER_SPIN: wave->n += 1; wave->two_j_sector += 1; break;
+			case JUMP_PUMPING_SAME_SPIN:  wave.n += 1; break;
+			case JUMP_PUMPING_LOWER_SPIN: wave.n += 1; wave.two_j_sector -= 2; break;
+			case JUMP_PUMPING_UPPER_SPIN: wave.n += 1; wave.two_j_sector += 2; break;
 
 			case EFFECTIVE_HAMILTONIAN: assert(0 && "unreachable!");
 		}
+
+		// update spin sector factors
+		J = wave.two_j_sector / 2.0;
+	  same_spin_factor  = compute_same_spin_factor(J);
+	  lower_spin_factor = compute_lower_spin_factor(J);
+	  upper_spin_factor = compute_upper_spin_factor(J);
 	}
 
-trajectory_end:
 	int jobs_completed = 1 + atomic_fetch_add(&thread_done_counter, 1);
 
 	double current_real_time = get_time_from_os();
