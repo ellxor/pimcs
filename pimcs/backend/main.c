@@ -84,6 +84,11 @@ size_t end(struct WaveVector *wave) {
 	return ((N + wave->two_j_sector) / 2 + SPIN_WIDTH) * (PHOTON_TRUNCATION + 1);
 }
 
+#ifdef DIAGONAL_STATE
+int64 photon_truncate(int64 a) { return a; }
+#else
+int64 photon_truncate(int64 a) { return a > PHOTON_TRUNCATION ? 0 : a; }
+#endif
 
 // Compute Effective Hamiltonian efficiently by using shifts rather than a matrix.
 // This term is also multiplied by -i dt.
@@ -390,9 +395,9 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 				jump_table[JUMP_PUMPING_LOWER_SPIN]   += norm * (jmm - 1) * jmm;
 				jump_table[JUMP_PUMPING_UPPER_SPIN]   += norm * (jpm + 1) * (jpm + 2);
 
-				jump_table[JUMP_CAVITY_EMISSION_SAME_SPIN]    += norm * (jmm + 1) * jpm * (a + 1);
-				jump_table[JUMP_CAVITY_EMISSION_LOWER_SPIN]   += norm * (jpm - 1) * jpm * (a + 1);
-				jump_table[JUMP_CAVITY_EMISSION_UPPER_SPIN]   += norm * (jmm + 1) * (jmm + 2) * (a + 1);
+				jump_table[JUMP_CAVITY_EMISSION_SAME_SPIN]    += norm * (jmm + 1) * jpm * photon_truncate(a + 1);
+				jump_table[JUMP_CAVITY_EMISSION_LOWER_SPIN]   += norm * (jpm - 1) * jpm * photon_truncate(a + 1);
+				jump_table[JUMP_CAVITY_EMISSION_UPPER_SPIN]   += norm * (jmm + 1) * (jmm + 2) * photon_truncate(a + 1);
 				jump_table[JUMP_CAVITY_ABSORPTION_SAME_SPIN]  += norm * (jpm + 1) * jmm * a;
 				jump_table[JUMP_CAVITY_ABSORPTION_LOWER_SPIN] += norm * (jmm - 1) * jmm * a;
 				jump_table[JUMP_CAVITY_ABSORPTION_UPPER_SPIN] += norm * (jpm + 1) * (jpm + 2) * a;
