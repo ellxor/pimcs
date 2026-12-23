@@ -54,7 +54,7 @@ def dicke(M: float) -> DickeState:
     return DickeState(M = float(M))
 
 def ground() -> DickeState:
-    return dicke(angle = np.pi)
+    return DickeState(angle = np.pi)
 
 def excited() -> DickeState:
     return DickeState(angle = 0)
