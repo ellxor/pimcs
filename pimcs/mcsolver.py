@@ -178,7 +178,7 @@ def build_config(config: Config) -> list[str]:
 		"HAMILTONIAN_TOLERANCE":     config.hamiltonian_tolerance,
 		"TRAJECTORY_COUNT":          config.number_of_trajectories,
 		"THREAD_COUNT":              config.number_of_cpus,
-		"SPIN_WIDTH":                config.spin_width,
+		"SPIN_WIDTH":                max(config.spin_width, 1),
 		"HAMILTONIAN_CODE":          config.hamiltonian_code,
 		"OBSERVABLES_CODE":          config.observables_code,
 		"OBSERVABLES_COUNT":         len(config.expectation_operators),
