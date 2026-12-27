@@ -495,10 +495,8 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 
 		switch (choice) {
 		case JUMP_PHOTON_ANNIHILATION: {
-#ifdef DISPLACEMENT
-			evolve_under_effective_hamiltonian(wave, dt); // this jump is covered by QSD
-#else
-			photon_annihilation(wave);
+#ifndef DISPLACEMENT // with displacement, this jump is covered by QSD
+		  photon_annihilation(wave);
 #endif
 			break;
 		}
@@ -653,7 +651,6 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 		}
 
 		case EFFECTIVE_HAMILTONIAN:
-			evolve_under_effective_hamiltonian(wave, dt);
 			break;
 		}
 
@@ -663,6 +660,9 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 			lower_spin_factor = compute_lower_spin_factor(J);
 			upper_spin_factor = compute_upper_spin_factor(J);
 		}
+
+		// always call Heff after a jump to prevent dt drift for finite dt.
+		evolve_under_effective_hamiltonian(wave, dt);
 
 		double norm = 0;
 		index = begin(wave);
