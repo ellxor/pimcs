@@ -363,8 +363,8 @@ def mcsolve(
 
 	with tmp.NamedTemporaryFile() as executable: # @hack: create a temporary file just to get an available file name,
 		executable.close()                       #        then immediately delete it to then use that name
-		subprocess.run(["cc", str(target), "-o", executable.name, *build_flags, *c_flags])
-		subprocess.run([executable.name])
+		subprocess.run(["cc", str(target), "-o", executable.name, *build_flags, *c_flags], check=True)
+		subprocess.run([executable.name], check=True)
 
 	data = np.loadtxt(config.output_file.name).T
 
