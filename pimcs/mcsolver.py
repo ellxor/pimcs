@@ -213,7 +213,8 @@ def build_config(config: Config) -> list[str]:
 
 	if config.function_table is not None:
 		times = np.linspace(0, config.output_total, config.output_count)
-		table = [f(times) for f in config.function_table]
+		midpoints = times - 0.5 * (times[1] - times[0])
+		table = [f(midpoints) for f in config.function_table]
 
 		code: str = f"double function_table[{len(config.function_table)}][{config.output_count}] = "
 		code += "{"
