@@ -212,8 +212,8 @@ def jspin(ops: str = "xyz") -> Iterable[QExpr]:
 	jm = QLeafExpr(QOperator.Jm)
 	jz = QLeafExpr(QOperator.Jz)
 
-	jx = 0.5 * (jp + jm)
-	jy = 0.5j * (jp - jm)
+	jx =  0.5  * (jp + jm)
+	jy = -0.5j * (jp - jm)
 
 	valid_operators = {
 		"+": jp,

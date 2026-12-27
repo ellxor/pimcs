@@ -54,16 +54,16 @@ def generate_hamiltonian_code(config: Config) -> str:
 		for op in reversed(ops):
 			match op:
 				case QOperator.Destroy:
-					weights.append( f"sqrt(a + {photon_shift})" )
+					weights.append( f"safe_sqrt(a + {photon_shift})" )
 					photon_shift -= 1
 				case QOperator.Create:
-					weights.append( f"sqrt(a + 1 + {photon_shift})" )
+					weights.append( f"safe_sqrt(a + 1 + {photon_shift})" )
 					photon_shift += 1
 				case QOperator.Jm:
-					weights.append( f"sqrt((jmm + 1 + {spin_shift}) * (jpm - {spin_shift}))" )
+					weights.append( f"safe_sqrt((jmm + 1 - {spin_shift}) * (jpm + {spin_shift}))" )
 					spin_shift -= 1
 				case QOperator.Jp:
-					weights.append( f"sqrt((jpm + 1 - {spin_shift}) * (jmm + {spin_shift}))" )
+					weights.append( f"safe_sqrt((jpm + 1 + {spin_shift}) * (jmm - {spin_shift}))" )
 					spin_shift += 1
 				case QOperator.Jz:
 					weights.append( f"(m + {spin_shift})" )
@@ -128,10 +128,10 @@ def generate_observables_code(config: Config) -> str:
 						weights.append( f"safe_sqrt(a + 1 + {photon_shift})" )
 						photon_shift += 1
 					case QOperator.Jm:
-						weights.append( f"safe_sqrt((jmm + 1 + {spin_shift}) * (jpm - {spin_shift}))" )
+						weights.append( f"safe_sqrt((jmm + 1 - {spin_shift}) * (jpm + {spin_shift}))" )
 						spin_shift -= 1
 					case QOperator.Jp:
-						weights.append( f"safe_sqrt((jpm + 1 - {spin_shift}) * (jmm + {spin_shift}))" )
+						weights.append( f"safe_sqrt((jpm + 1 + {spin_shift}) * (jmm - {spin_shift}))" )
 						spin_shift += 1
 					case QOperator.Jz:
 						weights.append( f"(m + {spin_shift})" )
