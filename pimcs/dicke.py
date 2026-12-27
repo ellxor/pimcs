@@ -60,9 +60,10 @@ def excited() -> DickeState:
     return DickeState(angle = 0)
 
 def rotated_qubits(angle: float) -> DickeState:
+    if not 0 <= angle <= np.pi:
+        raise ValueError(f"Rotated qubits angle must be in range [0,π], got {angle!r}")
     return DickeState(angle = float(angle))
 
 # maximally coherent spin state
 def coherent_state() -> DickeState:
     return DickeState(angle = np.pi / 2)
-
