@@ -294,7 +294,7 @@ def mcsolve(
 			print(" > this is faster than using the displacement method")
 		else:
 			config.diagonal_hamiltonian_optimisation = True
-			system.hamiltonian = QLeafExpr(0)
+			config.system.hamiltonian = QLeafExpr(0)
 
 			if config.system.photon_truncation > 0:
 				print(f"Info: using diagonal Hamiltonian optimisation, photon truncation of {config.system.photon_truncation} ignored.")
