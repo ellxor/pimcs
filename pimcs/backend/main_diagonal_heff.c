@@ -109,7 +109,7 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 
     int64 two_m = 2*wave.n - N;
     int64 a = wave.a;
-    
+
 		double m = two_m / 2.0;
 		int64 jpm = (wave.two_j_sector + two_m) / 2;
 		int64 jmm = (wave.two_j_sector - two_m) / 2;
@@ -159,13 +159,13 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 
     if (jump_table_weight == 0) dt = 2*SIMULATION_TIME;
     else                        dt = -log(r) / jump_table_weight;
-    
+
     time += dt;
 
 		// Output expectation values
 		while (time >= next_write) {
 			OBSERVABLES_CODE;
-      
+
       write_index += 1;
       next_write = SIMULATION_TIME * ((double)write_index / (OUTPUT_COUNT - 1));
 
@@ -174,6 +174,8 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 
     if (time >= SIMULATION_TIME) break;
 
+    // use second independent random variable to choose which jump
+    r = random_uniform();
 		double total_probability = 0;
 		size_t choice = 0;
 
@@ -194,7 +196,7 @@ void run_simulation(size_t simulation_index, size_t thread_index) {
 
 		switch (choice) {
 			case JUMP_PHOTON_ANNIHILATION: wave.a -= 1; break;
-	
+
 			case JUMP_DEPHASING_SAME_SPIN:  break;
 			case JUMP_DEPHASING_LOWER_SPIN: wave.two_j_sector -= 2; break;
 			case JUMP_DEPHASING_UPPER_SPIN: wave.two_j_sector += 2; break;
